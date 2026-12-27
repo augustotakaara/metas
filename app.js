@@ -473,6 +473,23 @@
 
   // ---------- Resumo de domingo ----------
 
+  // No resumo de domingo, o sonho que tem preço mostra quanto falta e quanto guardar por mês.
+  function contaNoResumo(l) {
+    const c = l.conta;
+    if (!c) return '';
+    if (c.chegou) return ' Você já tem o valor.';
+    let texto = ' Falta ' + dinheiro(c.falta) + '.';
+    if (c.semRender) {
+      texto += ' Para chegar em ' + mesLongo(L.mesDe(l.sonho.ate)) + ': ' + dinheiro(c.semRender.porMes) + ' por mês';
+      if (c.rendendo) {
+        texto += c.rendendo.sozinho ? ' sem render; rendendo ' + numero(c.taxa) + '% ao ano, o que você já tem chega lá'
+          : ', ou ' + dinheiro(c.rendendo.porMes) + ' rendendo ' + numero(c.taxa) + '% ao ano';
+      }
+      texto += '.';
+    }
+    return esc(texto);
+  }
+
   function telaResumoDeDomingo() {
     const resumo = L.resumoSemana(estado, L.hoje());
     const alcance = L.aoAlcanceHoje(estado);
@@ -493,12 +510,14 @@
       '<h1 id="titulo-resumo" tabindex="-1">' + diaCurto(resumo.inicio) + ' – ' + diaCurto(resumo.fim) + '</h1></div></header>' +
       '<div class="cartao resumo">' +
         '<p class="grande"><b>' + resumo.noAlvo + '</b> de ' + resumo.linhas.length + ' metas no alvo</p>' +
-        '<p class="pequeno">Hoje ainda conta: o que você marcar entra nesta semana.</p>' +
+        (L.semanaFechada(estado, L.hoje()) ? '<p class="festa-linha">Semana fechada: tudo no alvo. Parabéns!</p>' :
+        '<p class="pequeno">Hoje ainda conta: o que você marcar entra nesta semana.</p>') +
         (alcance.length ? '<p class="pequeno">Falta só 1 para o alvo em: ' +
           esc(alcance.map(function (l) { return l.meta.nome; }).join(', ')) + '.</p>' : '') +
         (sugestoes ? '<p class="pequeno">' + (sugestoes === 1 ? 'Há 1 sugestão' : 'Há ' + sugestoes + ' sugestões') +
           ' de ajuste de alvo na tela Semana.</p>' : '') +
-        (sonho ? '<p class="pequeno">Seu sonho de curto prazo: <b>' + esc(sonho.sonho.nome) + '</b> (' + tempoQueFalta(sonho.tempo) + ').</p>' : '') +
+        (sonho ? '<p class="pequeno">Seu sonho: <b>' + esc(sonho.sonho.nome) + '</b> (' + tempoQueFalta(sonho.tempo) + ').' +
+          contaNoResumo(sonho) + '</p>' : '') +
       '</div>' +
       grupos +
       '<div class="folha-botoes">' +
@@ -915,7 +934,26 @@
   // Sonhos são conquistas maiores: têm prazo (curto, médio ou longo), passos e um dia de conquista.
 
   function sonhoEmBranco() {
-    return { nome: '', prazo: 'curto', saude: null };
+    // A data já vem sugerida para daqui a um ano; a pessoa troca pelo mês que quiser.
+    return { nome: '', ate: L.somaMeses(L.mesDe(L.hoje()), 12) };
+  }
+
+  // Frases sobre sonhos e metas, para dar ânimo na tela Sonhos. A cada semana aparece uma.
+  const FRASES = [
+    { texto: 'Tudo o que a mente humana pode conceber e acreditar, ela pode conquistar.', autor: 'Napoleon Hill' },
+    { texto: 'Uma meta é um sonho com prazo.', autor: 'Napoleon Hill' },
+    { texto: 'O ponto de partida de toda conquista é o desejo.', autor: 'Napoleon Hill' },
+  ];
+
+  function fraseDaSemana() {
+    const semana = Math.floor(L.diasEntre('2024-01-01', L.inicioSemana(L.hoje())) / 7);
+    const frase = FRASES[((semana % FRASES.length) + FRASES.length) % FRASES.length];
+    return '<figure class="frase"><blockquote>“' + esc(frase.texto) + '”</blockquote>' +
+      '<figcaption>' + esc(frase.autor) + '</figcaption></figure>';
+  }
+
+  function dinheiro(n) {
+    return formatoDinheiro.format(n).replace(/\u00a0/g, ' ');
   }
 
   function corDoSonho(saude) {
@@ -938,16 +976,72 @@
     return l.passosFeitos + ' de ' + l.passosTotal + (l.passosTotal === 1 ? ' passo' : ' passos');
   }
 
-  const PRAZOS_CURTOS = L.PRAZOS.map(function (p) { return { id: p.id, nome: p.nome.split(' ')[0] }; });
+  function emQueMesChega(chegada) {
+    return chegada.mes ? 'você chega em ' + mesLongo(chegada.mes) : 'levaria mais de 100 anos';
+  }
 
-  // O que abre ao tocar num sonho: os passos, o prazo e os botões.
+  // A calculadora do sonho que tem preço. Todos os números são digitados aqui, pela pessoa.
+  function calculadoraDoSonho(l) {
+    const s = l.sonho;
+    const c = l.conta;
+    const id = esc(s.id);
+    const campo = function (qual, unidade, descricao) {
+      return campoDeValor(unidade, 'data-sonho-valor="' + id + '" data-campo="' + qual + '"', s[qual], descricao);
+    };
+
+    let html = '<div class="campo"><span class="rotulo-campo">Quanto custa (opcional)</span>' +
+      campo('valor', 'R$', 'Quanto custa o sonho') +
+      (c ? '' : '<span class="dica">Para sonhos que têm preço: uma casa, um carro, uma viagem, um valor na conta.</span>') +
+      '</div>';
+    if (!c) return html;
+
+    html += '<div class="campo"><span class="rotulo-campo">Quanto já tenho</span>' +
+      campo('guardado', 'R$', 'Quanto já tenho guardado') + '</div>';
+
+    html += '<div class="campo"><span class="rotulo-campo">Rendimento esperado (opcional)</span>' +
+      campo('taxa', '% ao ano', 'Rendimento esperado por ano, em por cento') +
+      '<span class="dica">A taxa que você espera da sua aplicação, já sem impostos e taxas. Vazio: sem render.</span></div>';
+
+    html += '<div class="conta-sonho">' +
+      '<p class="conta-titulo">' + (c.chegou ? 'Você já tem o valor deste sonho.' : 'Falta <b>' + dinheiro(c.falta) + '</b>') + '</p>' +
+      '<div class="barra"><i style="width:' + c.porcento + '%"></i></div>' +
+      '<p class="pequeno">' + dinheiro(c.guardado) + ' de ' + dinheiro(c.valor) + ' (' + c.porcento + '%)</p>';
+
+    if (!c.chegou && c.passou) {
+      html += '<p class="pequeno">A data passou. Escolha uma nova data para ver quanto guardar por mês.</p>';
+    } else if (!c.chegou) {
+      html += '<p class="conta-sub">Para chegar até ' + mesLongo(L.mesDe(s.ate)) + ' (' + (c.meses === 1 ? '1 mês' : c.meses + ' meses') + '), guardar por mês:</p>' +
+        '<div class="conta-linha"><span>Sem render</span><b>' + dinheiro(c.semRender.porMes) + '</b></div>';
+      if (c.rendendo) {
+        html += '<div class="conta-linha"><span>Rendendo ' + numero(c.taxa) + '% ao ano</span><b>' +
+          (c.rendendo.sozinho ? 'nada' : dinheiro(c.rendendo.porMes)) + '</b></div>' +
+          (c.rendendo.sozinho ? '<p class="pequeno">O que você já tem, rendendo nessa taxa, chega lá sozinho.</p>' : '');
+      }
+    }
+    html += '</div>';
+
+    if (!c.chegou) {
+      let chegada = 'Digite um valor para ver em que mês você chega.';
+      if (c.inverso) {
+        chegada = 'Guardando ' + dinheiro(c.inverso.porMes) + ' por mês: sem render, ' + emQueMesChega(c.inverso.semRender) +
+          (c.inverso.rendendo ? '; rendendo ' + numero(c.taxa) + '% ao ano, ' + emQueMesChega(c.inverso.rendendo) : '') + '.';
+      }
+      html += '<div class="campo"><span class="rotulo-campo">Ou: quanto consigo guardar por mês</span>' +
+        campo('porMes', 'R$', 'Quanto consigo guardar por mês') +
+        '<span class="dica">' + esc(chegada) + '</span></div>';
+    }
+
+    return html + '<p class="dica conta-aviso">É uma estimativa com os números que você digitou. Rendimento não é garantido, e o app não indica onde aplicar.</p>';
+  }
+
+  // O que abre ao tocar num sonho: os passos, a data, a calculadora e os botões.
   function painelDoSonho(l) {
     const s = l.sonho;
     const id = esc(s.id);
     let html = '<div class="cartao editor' + corDoSonho(s.saude) + '">';
 
     if (l.tempo.passou) {
-      html += '<div class="nota"><p>O prazo que você deu para este sonho passou. Sem pressa: dá para dar mais tempo, ou mudar o prazo aqui embaixo.</p>' +
+      html += '<div class="nota"><p>A data que você escolheu para este sonho passou. Sem pressa: dá para dar mais tempo, ou escolher outra data aqui embaixo.</p>' +
         '<button type="button" class="botao sec" data-mais-tempo="' + id + '">Dar mais 1 ano</button></div>';
     }
 
@@ -964,12 +1058,14 @@
         '<button type="button" class="botao sec" data-adicionar-passo>Adicionar</button></div>') +
       '</div>';
 
+    html += '<label class="campo"><span class="rotulo-campo">Até quando</span>' +
+      '<span class="entrada"><input type="month" class="texto" data-sonho-ate="' + id + '" value="' + esc(L.mesDe(s.ate)) + '"></span>' +
+      '<span class="dica">Até ' + esc(mesLongo(L.mesDe(s.ate))) + ': ' + tempoQueFalta(l.tempo) + '.</span></label>';
+
+    html += calculadoraDoSonho(l);
+
     html += '<label class="campo"><span class="rotulo-campo">Sonho</span>' +
       '<span class="entrada"><input type="text" class="texto" data-sonho-nome="' + id + '" value="' + esc(s.nome) + '" maxlength="80" autocomplete="off" enterkeyhint="done"></span></label>';
-
-    html += '<div class="campo"><span class="rotulo-campo">Prazo</span>' +
-      fichas(PRAZOS_CURTOS, 'data-sonho-prazo="' + id + '"', s.prazo) +
-      '<span class="dica">Até ' + esc(diaComAno(s.ate)) + '. Mudar o prazo recomeça a contagem a partir de hoje.</span></div>';
 
     html += '<div class="campo"><span class="rotulo-campo">Saúde (opcional)</span>' +
       pilulasDeSaude('data-sonho-saude="' + id + '"', s.saude, true) + '</div>';
@@ -988,15 +1084,12 @@
       return '<button type="button" class="botao largo" data-abrir-sonho>+ Novo sonho</button>';
     }
     const n = ui.novoSonho;
-    return '<div class="cartao editor' + corDoSonho(n.saude) + '" id="novo-sonho">' +
-      '<label class="campo"><span class="rotulo-campo">1. Qual é o sonho?</span>' +
+    return '<div class="cartao editor s-neutra" id="novo-sonho">' +
+      '<label class="campo"><span class="pergunta">Qual é o seu sonho?</span>' +
       '<span class="entrada"><input type="text" class="texto" data-novo-sonho="nome" value="' + esc(n.nome) + '" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Ex.: Fazer uma viagem em família"></span></label>' +
-      '<div class="campo"><span class="rotulo-campo">2. Em quanto tempo?</span><div class="opcoes">' +
-      L.PRAZOS.map(function (p) {
-        return '<button type="button" class="opcao" data-novo-sonho-prazo="' + p.id + '" aria-pressed="' + (p.id === n.prazo) + '">' +
-          '<b>' + p.nome + '</b><span>' + p.texto + '</span></button>';
-      }).join('') + '</div></div>' +
-      '<div class="campo"><span class="rotulo-campo">3. De qual saúde? (opcional)</span>' + pilulasDeSaude('data-novo-sonho-saude', n.saude, true) + '</div>' +
+      '<label class="campo"><span class="rotulo-campo">Até quando?</span>' +
+      '<span class="entrada"><input type="month" class="texto" data-novo-sonho="ate" value="' + esc(n.ate) + '"></span>' +
+      '<span class="dica">Escolha o mês e o ano. Dá para mudar depois.</span></label>' +
       '<div class="botoes">' +
         '<button type="button" class="botao" data-criar-sonho>Criar sonho</button>' +
         '<button type="button" class="botao sec" data-cancelar-sonho>Cancelar</button>' +
@@ -1008,25 +1101,26 @@
     let html = cabecalho('Curto, médio e longo prazo', 'Sonhos');
 
     if (!r.total && !ui.criandoSonho) {
-      return html + '<div class="cartao vazio"><p><strong>Qual é o seu sonho?</strong>' +
-        'Aqui ficam as conquistas maiores, que levam tempo. Você escolhe o prazo e vai riscando os passos até chegar lá.</p>' +
-        '<ul class="saudes s-neutra">' + L.PRAZOS.map(function (p) {
-          return '<li>' + p.nome + '<span class="leve">' + p.texto + '</span></li>';
-        }).join('') + '</ul>' +
+      return html + fraseDaSemana() + '<div class="cartao vazio"><p><strong>Qual é o seu sonho?</strong>' +
+        'Aqui ficam as conquistas maiores, que levam tempo. Você escolhe até quando quer chegar lá e vai riscando os passos.</p>' +
         '<div class="botoes"><button type="button" class="botao" data-abrir-sonho>Escrever meu primeiro sonho</button></div></div>';
     }
 
+    html += fraseDaSemana();
+
     if (ui.recadoSonho) html += '<p class="recado" role="status">' + esc(ui.recadoSonho) + '</p>';
 
+    // Os sonhos aparecem arrumados pelo tempo que falta; grupo sem sonho nem aparece.
     r.grupos.forEach(function (grupo) {
+      if (!grupo.sonhos.length) return;
       html += '<h2>' + grupo.prazo.nome + ' <span class="leve">' + grupo.prazo.texto + '</span></h2>';
-      if (!grupo.sonhos.length) html += '<p class="dica">Nenhum sonho aqui por enquanto.</p>';
       grupo.sonhos.forEach(function (l) {
         const aberto = ui.sonhoAberto === l.sonho.id;
         html += '<button type="button" class="meta-linha' + corDoSonho(l.sonho.saude) + '" data-ver-sonho="' + esc(l.sonho.id) + '" aria-expanded="' + aberto + '">' +
           '<span class="ponto"></span>' +
           '<span class="rotulo"><span class="nome">' + esc(l.sonho.nome) + '</span>' +
-          '<span class="extra">' + tempoQueFalta(l.tempo) + ' · ' + textoDosPassos(l) + '</span></span>' +
+          '<span class="extra">' + tempoQueFalta(l.tempo) + ' · ' +
+            (l.conta ? (l.conta.chegou ? 'valor completo' : 'falta ' + dinheiro(l.conta.falta)) : textoDosPassos(l)) + '</span></span>' +
           '<span class="abre">' + SETA_BAIXO + '</span></button>';
         if (aberto) html += painelDoSonho(l);
       });
@@ -1061,7 +1155,7 @@
 
   // ---------- Este app: instalação e uso sem internet ----------
 
-  const VERSAO_DO_APP = '2'; // ao publicar uma versão nova, troque aqui e em sw.js
+  const VERSAO_DO_APP = '3'; // ao publicar uma versão nova, troque aqui e em sw.js
 
   function instalado() {
     return navigator.standalone === true ||
@@ -1312,6 +1406,120 @@
     window.scrollTo(0, 0);
   }
 
+  // ---------- Comemoração ----------
+  // Confetes e um cartão de parabéns com uma frase. Aparece em três momentos:
+  // o dia ficou completo, a semana fechou com tudo no alvo, um sonho foi conquistado.
+
+  const areaFesta = document.getElementById('festa');
+  let relogioDaFesta = null;
+  const ultimaFrase = {}; // para não repetir a mesma frase duas vezes seguidas
+
+  const SELO_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>';
+  const SELO_TACA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H5V7a3 3 0 0 0 3 3M16 5.5h3V7a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4"/></svg>';
+  const SELO_ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+
+  // Para trocar, tirar ou incluir uma frase, é só mexer nestas listas.
+  const FESTAS = {
+    dia: {
+      titulo: 'Parabéns!',
+      sobre: 'Todas as metas de hoje feitas',
+      selo: SELO_CHECK,
+      confetes: 30,
+      frases: [
+        { texto: 'Dia completo. Você fez o que disse que ia fazer.' },
+        { texto: 'Uma jornada de mil milhas começa com um único passo.', autor: 'Lao Tsé' },
+        { texto: 'Você não precisa ser grande para começar, mas precisa começar para ser grande.', autor: 'Zig Ziglar' },
+      ],
+    },
+    semana: {
+      titulo: 'Parabéns pela semana!',
+      sobre: 'Todas as metas da semana no alvo',
+      selo: SELO_TACA,
+      confetes: 46,
+      frases: [
+        { texto: 'Semana fechada. É assim que os sonhos saem do papel.' },
+        { texto: 'O sucesso é a soma de pequenos esforços repetidos dia após dia.', autor: 'Robert Collier' },
+        { texto: 'A disciplina é a ponte entre metas e realizações.', autor: 'Jim Rohn' },
+      ],
+    },
+    sonho: {
+      titulo: 'Sonho conquistado!',
+      sobre: 'Você chegou lá',
+      selo: SELO_ESTRELA,
+      confetes: 64,
+      frases: [
+        { texto: 'Você sonhou, deu prazo e chegou lá.' },
+        { texto: 'Todos os nossos sonhos podem se tornar realidade, se tivermos a coragem de persegui-los.', autor: 'Walt Disney' },
+        { texto: 'Paciência, persistência e suor formam uma combinação imbatível para o sucesso.', autor: 'Napoleon Hill' },
+      ],
+    },
+  };
+
+  const CORES_DOS_CONFETES = ['rgb(var(--a1))', 'rgb(var(--a2))', 'rgb(var(--a3))',
+    'var(--espiritual)', 'var(--social)', 'var(--familiar)', 'var(--financeira)', 'var(--fisica)'];
+
+  function sorteio(ate) {
+    return Math.floor(Math.random() * ate);
+  }
+
+  // Sorteia uma frase do grupo, diferente da última que apareceu.
+  function fraseDaFesta(tipo) {
+    const frases = FESTAS[tipo].frases;
+    let i = sorteio(frases.length);
+    if (frases.length > 1 && i === ultimaFrase[tipo]) i = (i + 1) % frases.length;
+    ultimaFrase[tipo] = i;
+    return frases[i];
+  }
+
+  // Cada confete cai de um ponto do alto, com tamanho, cor, tempo e giro sorteados.
+  function confetes(quantos) {
+    let html = '';
+    for (let i = 0; i < quantos; i++) {
+      const tamanho = 6 + sorteio(7);
+      html += '<i' + (i % 3 === 0 ? ' class="redondo"' : '') + ' style="left:' + sorteio(101) + '%;' +
+        'width:' + tamanho + 'px;height:' + (i % 3 === 0 ? tamanho : tamanho + 5) + 'px;' +
+        'background:' + CORES_DOS_CONFETES[i % CORES_DOS_CONFETES.length] + ';' +
+        'animation-delay:' + (sorteio(70) / 100) + 's;animation-duration:' + (1.8 + sorteio(130) / 100) + 's;' +
+        '--desvio:' + (sorteio(141) - 70) + 'px;--giro:' + ((sorteio(2) ? 1 : -1) * (360 + sorteio(720))) + 'deg"></i>';
+    }
+    return '<div class="confetes" aria-hidden="true">' + html + '</div>';
+  }
+
+  // festa = { tipo: 'dia' | 'semana' | 'sonho', sequencia, nome }
+  function mostrarFesta(festa) {
+    const modelo = FESTAS[festa.tipo];
+    if (!modelo) return;
+    const frase = fraseDaFesta(festa.tipo);
+    areaFesta.innerHTML = confetes(modelo.confetes) +
+      '<div class="festa-cartao" role="dialog" aria-modal="true" aria-labelledby="titulo-festa">' +
+        '<span class="festa-selo">' + modelo.selo + '</span>' +
+        '<p class="sobre">' + esc(modelo.sobre) + '</p>' +
+        '<h2 id="titulo-festa">' + esc(modelo.titulo) + '</h2>' +
+        (festa.nome ? '<p class="festa-nome">' + esc(festa.nome) + '</p>' : '') +
+        '<p class="festa-frase">' + esc(frase.autor ? '“' + frase.texto + '”' : frase.texto) + '</p>' +
+        (frase.autor ? '<p class="festa-autor">' + esc(frase.autor) + '</p>' : '') +
+        (festa.sequencia >= 2 ? '<p class="festa-sequencia">' + festa.sequencia + ' dias completos seguidos</p>' : '') +
+        '<button type="button" class="botao" data-fechar-festa>Continuar</button>' +
+      '</div>';
+    areaFesta.hidden = false;
+    const botao = areaFesta.querySelector('button');
+    if (botao) botao.focus({ preventScroll: true });
+    // Some sozinha depois de alguns segundos; um toque em qualquer lugar fecha antes.
+    clearTimeout(relogioDaFesta);
+    relogioDaFesta = setTimeout(fecharFesta, 8000);
+  }
+
+  function fecharFesta() {
+    clearTimeout(relogioDaFesta);
+    areaFesta.hidden = true;
+    areaFesta.innerHTML = '';
+  }
+
+  areaFesta.addEventListener('click', fecharFesta);
+  document.addEventListener('keydown', function (evento) {
+    if (evento.key === 'Escape' && !areaFesta.hidden) fecharFesta();
+  });
+
   // ---------- Toques ----------
 
   document.addEventListener('pointerdown', function () { dedoNaTela = true; });
@@ -1396,6 +1604,8 @@
       return;
     }
 
+    let festa = null; // se este toque merece comemoração, ela aparece depois de a tela ser desenhada
+
     if ('adiarBackup' in d) {
       estado.avisos.lembreteAdiado = hoje;
     } else if (d.aceitarSugestao) {
@@ -1409,7 +1619,8 @@
     } else if ('desfazerImportar' in d) {
       desfazerImportacao();
     } else if (d.marcar) {
-      L.alternar(estado, ui.dia, d.marcar);
+      // Só ao marcar (não ao desmarcar) o app confere se o dia ou a semana ficaram completos.
+      if (L.alternar(estado, ui.dia, d.marcar)) festa = L.festaAoMarcar(estado, ui.dia);
     } else if (d.dia) {
       ui.dia = d.dia;
     } else if (d.moverDia) {
@@ -1508,13 +1719,11 @@
     } else if ('cancelarSonho' in d) {
       ui.criandoSonho = false;
       ui.novoSonho = sonhoEmBranco();
-    } else if (d.novoSonhoPrazo) {
-      ui.novoSonho.prazo = d.novoSonhoPrazo;
-    } else if ('novoSonhoSaude' in d) {
-      ui.novoSonho.saude = d.saude || null;
     } else if ('criarSonho' in d) {
-      if (!ui.novoSonho.nome.trim()) {
-        const campo = areaTela.querySelector('[data-novo-sonho="nome"]');
+      // Sem nome ou sem data, o cursor vai para o campo que falta.
+      const falta = !ui.novoSonho.nome.trim() ? 'nome' : !L.ehMes(ui.novoSonho.ate) ? 'ate' : null;
+      if (falta) {
+        const campo = areaTela.querySelector('[data-novo-sonho="' + falta + '"]');
         if (campo) campo.focus();
         return;
       }
@@ -1531,9 +1740,6 @@
       const sonho = L.sonhoPorId(estado, ui.sonhoAberto);
       if (sonho && d.passoFeito) L.alternarPasso(sonho, d.passoFeito);
       if (sonho && d.apagarPasso) L.apagarPasso(sonho, d.apagarPasso);
-    } else if (d.sonhoPrazo) {
-      const sonho = L.sonhoPorId(estado, d.sonhoPrazo);
-      if (sonho) L.mudarPrazo(sonho, d.valor);
     } else if ('sonhoSaude' in d) {
       const sonho = L.sonhoPorId(estado, d.sonhoSaude);
       if (sonho) sonho.saude = d.saude || null;
@@ -1546,6 +1752,7 @@
         L.conquistar(sonho);
         ui.sonhoAberto = null;
         ui.recadoSonho = 'Parabéns! “' + sonho.nome + '” agora está nos sonhos conquistados.';
+        festa = { tipo: 'sonho', nome: sonho.nome };
       }
     } else if (d.desfazerConquista) {
       const sonho = L.sonhoPorId(estado, d.desfazerConquista);
@@ -1574,6 +1781,8 @@
       const novo = areaTela.querySelector(seletor);
       if (novo) novo.focus({ preventScroll: true });
     }
+
+    if (festa) mostrarFesta(festa);
   });
 
   // ---------- Campos digitados ----------
@@ -1621,6 +1830,12 @@
       const sonho = L.sonhoPorId(estado, d.sonhoNome);
       const nome = campo.value.trim();
       if (sonho && nome) sonho.nome = nome;
+    } else if (d.sonhoAte) {
+      const sonho = L.sonhoPorId(estado, d.sonhoAte);
+      if (sonho) L.mudarData(sonho, campo.value); // data apagada ou torta: fica a que estava
+    } else if (d.sonhoValor) {
+      const sonho = L.sonhoPorId(estado, d.sonhoValor);
+      if (sonho) L.definirValorDoSonho(sonho, d.campo, L.interpretarNumero(campo.value));
     } else {
       return;
     }

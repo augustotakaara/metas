@@ -33,7 +33,7 @@
   L.PRAZOS = [
     { id: 'curto', nome: 'Curto prazo', texto: 'até 1 ano', anos: 1 },
     { id: 'medio', nome: 'Médio prazo', texto: 'até 3 anos', anos: 3 },
-    { id: 'longo', nome: 'Longo prazo', texto: '5 anos ou mais', anos: 5 },
+    { id: 'longo', nome: 'Longo prazo', texto: 'mais de 3 anos', anos: 5 },
   ];
 
   // Nome deste app dentro dos arquivos de backup (diferente do app "Metas 2027").
@@ -126,7 +126,7 @@
       marcas: {}, // { "2027-01-04": { idDaMeta: 1, ... } }
       meses: {}, // { "2027-01": { feitos: { idDaMeta: 2 }, numeros: { idDaMeta: 68.5 } } }
       registros: {}, // { idDaMeta: ["2027-03-14", ...] }
-      sonhos: [], // { id, nome, prazo, saude, criadoEm, ate, passos: [{ id, texto, feito }], conquistadoEm }
+      sonhos: [], // { id, nome, prazo, saude, criadoEm, ate, passos: [{ id, texto, feito }], conquistadoEm, valor, guardado, taxa, porMes }
       avisos: avisosNovos(),
     };
   };
@@ -138,6 +138,8 @@
       lembreteAdiado: null, // dia em que você tocou em "Agora não"
       resumoVisto: null, // semana cujo resumo de domingo já foi visto
       sugestoes: {}, // { idDaMeta: semana em que você escolheu manter o alvo }
+      festaDoDia: null, // último dia em que o app comemorou o dia completo
+      festaDaSemana: null, // última semana em que o app comemorou a semana fechada
     };
   }
 
@@ -155,6 +157,13 @@
     });
     if (!estado.avisos.sugestoes || typeof estado.avisos.sugestoes !== 'object') estado.avisos.sugestoes = {};
     if (!Array.isArray(estado.sonhos)) estado.sonhos = [];
+    // Sonhos criados antes da calculadora ganham os campos de valor, vazios.
+    estado.sonhos.forEach(function (s) {
+      if (!s || typeof s !== 'object') return;
+      L.CAMPOS_DE_VALOR.forEach(function (campo) {
+        if (typeof s[campo] !== 'number') s[campo] = null;
+      });
+    });
     if (!estado.inicio) estado.inicio = novo.inicio;
     if (!estado.versao) estado.versao = novo.versao;
     return estado;
@@ -407,6 +416,53 @@
     };
   };
 
+  // ---------- Comemorações ----------
+  // O app comemora quando o dia fica completo e quando a semana fecha com tudo no alvo.
+
+  // Dia completo: havia metas de todo dia para marcar e todas foram marcadas.
+  L.diaCompleto = function (estado, chave) {
+    const p = L.progressoDia(estado, chave);
+    return p.total > 0 && p.feito === p.total;
+  };
+
+  // Semana fechada: todas as metas da semana (as de todo dia e as de algumas vezes) no alvo.
+  L.semanaFechada = function (estado, chave) {
+    const resumo = L.resumoSemana(estado, chave);
+    return resumo.linhas.length > 0 && resumo.noAlvo === resumo.linhas.length;
+  };
+
+  // Quantos dias completos seguidos, terminando no dia "chave".
+  // Dia sem nenhuma meta para marcar (uma folga) não conta e também não quebra a sequência.
+  L.sequenciaDeDias = function (estado, chave) {
+    const primeiro = Object.keys(estado.marcas).sort()[0];
+    if (!primeiro) return 0;
+    let n = 0;
+    for (let c = chave; c >= primeiro; c = L.somaDias(c, -1)) {
+      if (!L.progressoDia(estado, c).total) continue;
+      if (!L.diaCompleto(estado, c)) break;
+      n++;
+    }
+    return n;
+  };
+
+  // Chamada logo depois de marcar uma meta no dia "chave". Diz se há o que comemorar
+  // e anota, para a festa não se repetir no mesmo dia nem na mesma semana.
+  // Só comemora o dia de hoje e a semana em andamento: corrigir um dia antigo não faz festa.
+  L.festaAoMarcar = function (estado, chave) {
+    const hoje = L.hoje();
+    const semana = L.inicioSemana(hoje);
+    const a = estado.avisos;
+    const dia = chave === hoje && a.festaDoDia !== hoje && L.diaCompleto(estado, hoje);
+    const fechou = L.inicioSemana(chave) === semana && a.festaDaSemana !== semana && L.semanaFechada(estado, hoje);
+    if (!dia && !fechou) return null;
+    if (dia) a.festaDoDia = hoje;
+    if (fechou) a.festaDaSemana = semana;
+    return {
+      tipo: fechou ? 'semana' : 'dia', // se os dois acontecem no mesmo toque, vale a festa maior
+      sequencia: L.diaCompleto(estado, hoje) ? L.sequenciaDeDias(estado, hoje) : 0,
+    };
+  };
+
   // ---------- Mês ----------
 
   function mesParaGravar(estado, mes) {
@@ -569,17 +625,52 @@
     return letra + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   }
 
+  // Um mês escrito como "AAAA-MM".
+  L.ehMes = function (v) {
+    return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+  };
+
+  // O último dia de um mês: "2029-12" vira "2029-12-31".
+  L.fimDoMes = function (mes) {
+    const p = mes.split('-').map(Number);
+    return L.chave(new Date(p[0], p[1], 0, 12));
+  };
+
+  // Quantos meses de calendário vão de hoje até uma data (dezembro até dezembro do ano seguinte = 12).
+  function mesesAte(ate) {
+    const a = L.hoje().split('-').map(Number);
+    const b = ate.split('-').map(Number);
+    return (b[0] - a[0]) * 12 + (b[1] - a[1]);
+  }
+
+  // A pessoa escolhe a data; o app só arruma os sonhos em três grupos, pelo tempo que falta:
+  // curto (até 1 ano), médio (até 3 anos) e longo (mais de 3 anos).
+  L.prazoPelaData = function (ate) {
+    const meses = mesesAte(ate);
+    return meses <= 12 ? 'curto' : meses <= 36 ? 'medio' : 'longo';
+  };
+
+  // Os números que a pessoa digita num sonho que tem preço. Nenhum deles vem no código:
+  // valor (quanto custa), guardado (quanto já tem), taxa (% ao ano que espera render)
+  // e porMes (quanto consegue guardar por mês).
+  L.CAMPOS_DE_VALOR = ['valor', 'guardado', 'taxa', 'porMes'];
+
   L.criarSonho = function (estado, dados) {
-    const prazo = L.prazoPorId(dados.prazo);
+    // "ate" é o mês escolhido ("AAAA-MM"). Sem ele, vale o prazo (curto, médio ou longo) contado de hoje.
+    const ate = L.ehMes(dados.ate) ? L.fimDoMes(dados.ate) : L.somaAnos(L.hoje(), L.prazoPorId(dados.prazo).anos);
     const sonho = {
       id: idNovo('s'),
       nome: String(dados.nome || '').trim() || 'Novo sonho',
-      prazo: prazo.id,
+      prazo: L.prazoPelaData(ate),
       saude: L.SAUDES.some(function (s) { return s.id === dados.saude; }) ? dados.saude : null,
       criadoEm: L.hoje(),
-      ate: L.somaAnos(L.hoje(), prazo.anos), // até quando, contando de hoje
+      ate: ate, // até quando
       passos: [],
       conquistadoEm: null,
+      valor: null,
+      guardado: null,
+      taxa: null,
+      porMes: null,
     };
     estado.sonhos.push(sonho);
     return sonho;
@@ -593,16 +684,24 @@
     estado.sonhos = estado.sonhos.filter(function (s) { return s.id !== id; });
   };
 
-  // Mudar de prazo recomeça a contagem a partir de hoje.
-  L.mudarPrazo = function (sonho, idPrazo) {
-    const prazo = L.prazoPorId(idPrazo);
-    if (prazo.id === sonho.prazo) return;
-    sonho.prazo = prazo.id;
-    sonho.ate = L.somaAnos(L.hoje(), prazo.anos);
+  // A data é livre: a pessoa escolhe o mês e o ano em que quer chegar lá.
+  L.mudarData = function (sonho, mes) {
+    if (!L.ehMes(mes)) return false;
+    sonho.ate = L.fimDoMes(mes);
+    sonho.prazo = L.prazoPelaData(sonho.ate);
+    return true;
   };
 
   L.darMaisTempo = function (sonho) {
     sonho.ate = L.somaAnos(L.hoje(), 1);
+    sonho.prazo = L.prazoPelaData(sonho.ate);
+  };
+
+  // Guarda um dos números do sonho. Vazio (null) apaga o número.
+  L.definirValorDoSonho = function (sonho, campo, n) {
+    if (L.CAMPOS_DE_VALOR.indexOf(campo) === -1) return;
+    const limite = campo === 'taxa' ? 1000 : 1e12;
+    sonho[campo] = typeof n === 'number' && isFinite(n) && n >= 0 && n <= limite ? n : null;
   };
 
   L.conquistar = function (sonho) {
@@ -643,9 +742,83 @@
     return { dias: dias, meses: Math.max(0, meses), passou: dias < 0 };
   };
 
+  // ---------- A conta de um sonho que tem preço ----------
+  // Só faz contas com os números que a pessoa digitou. Devolve null se o sonho não tem valor.
+  //
+  // Sem render: o que falta, dividido pelos meses até a data.
+  // Rendendo: a taxa do ano vira uma taxa do mês (juros compostos); o que já está guardado
+  // rende até a data, e a conta acha o depósito mensal que completa o valor.
+  // É uma estimativa: rendimento de verdade varia e não é garantido.
+
+  const MESES_DEMAIS = 1200; // 100 anos: acima disso o app não mostra data
+
+  // Arredonda para cima no centavo, para o plano não ficar faltando.
+  function centavoAcima(n) {
+    return Math.ceil(n * 100 - 1e-6) / 100;
+  }
+
+  function chegadaEm(meses) {
+    if (!isFinite(meses) || meses > MESES_DEMAIS) return { meses: null, mes: null };
+    return { meses: meses, mes: L.somaMeses(L.mesDe(L.hoje()), meses) };
+  }
+
+  L.contaDoSonho = function (sonho) {
+    if (typeof sonho.valor !== 'number' || !(sonho.valor > 0)) return null;
+    const valor = sonho.valor;
+    const guardado = typeof sonho.guardado === 'number' && sonho.guardado > 0 ? sonho.guardado : 0;
+    const falta = Math.max(0, arredonda(valor - guardado, 2));
+    const passou = L.diasEntre(L.hoje(), sonho.ate) < 0;
+    const meses = passou ? 0 : Math.max(1, mesesAte(sonho.ate));
+    const taxa = typeof sonho.taxa === 'number' && sonho.taxa > 0 ? sonho.taxa : null;
+    const juroDoMes = taxa ? Math.pow(1 + taxa / 100, 1 / 12) - 1 : 0;
+
+    const conta = {
+      valor: valor,
+      guardado: guardado,
+      falta: falta,
+      porcento: Math.min(100, Math.floor((guardado / valor) * 100)),
+      chegou: falta <= 0,
+      passou: passou,
+      meses: meses,
+      taxa: taxa,
+      semRender: null, // { porMes }
+      rendendo: null,  // { porMes, sozinho }
+      inverso: null,   // { porMes, semRender: { meses, mes }, rendendo: { meses, mes } | null }
+    };
+    if (conta.chegou) return conta;
+
+    if (meses > 0) {
+      conta.semRender = { porMes: centavoAcima(falta / meses) };
+      if (taxa) {
+        const cresce = Math.pow(1 + juroDoMes, meses);
+        const aindaFalta = valor - guardado * cresce;
+        conta.rendendo = aindaFalta <= 0
+          ? { porMes: 0, sozinho: true } // o que já está guardado, rendendo, chega lá
+          : { porMes: centavoAcima((aindaFalta * juroDoMes) / (cresce - 1)), sozinho: false };
+      }
+    }
+
+    // O caminho inverso: guardando um tanto por mês, em que mês chega?
+    const porMes = typeof sonho.porMes === 'number' && sonho.porMes > 0 ? sonho.porMes : null;
+    if (porMes) {
+      conta.inverso = {
+        porMes: porMes,
+        semRender: chegadaEm(Math.max(1, Math.ceil(falta / porMes - 1e-9))),
+        rendendo: null,
+      };
+      if (taxa) {
+        const base = porMes / juroDoMes;
+        const n = Math.log((valor + base) / (guardado + base)) / Math.log(1 + juroDoMes);
+        conta.inverso.rendendo = chegadaEm(Math.max(1, Math.ceil(n - 1e-9)));
+      }
+    }
+    return conta;
+  };
+
   function linhaDoSonho(sonho) {
     return {
       sonho: sonho,
+      conta: L.contaDoSonho(sonho),
       tempo: L.tempoDoSonho(sonho),
       passosFeitos: sonho.passos.filter(function (p) { return p.feito; }).length,
       passosTotal: sonho.passos.length,
@@ -660,7 +833,7 @@
       grupos: L.PRAZOS.map(function (prazo) {
         return {
           prazo: prazo,
-          sonhos: abertos.filter(function (s) { return s.prazo === prazo.id; }).sort(function (x, y) {
+          sonhos: abertos.filter(function (s) { return L.prazoPelaData(s.ate) === prazo.id; }).sort(function (x, y) {
             return x.ate < y.ate ? -1 : x.ate > y.ate ? 1 : 0;
           }).map(linhaDoSonho),
         };
@@ -671,9 +844,12 @@
     };
   };
 
-  // Um sonho de curto prazo para lembrar no resumo de domingo (muda a cada semana).
+  // Um sonho para lembrar no resumo de domingo (muda a cada semana):
+  // os de curto prazo e os que têm um valor para juntar.
   L.sonhoDaSemana = function (estado) {
-    const curtos = estado.sonhos.filter(function (s) { return !s.conquistadoEm && s.prazo === 'curto'; });
+    const curtos = estado.sonhos.filter(function (s) {
+      return !s.conquistadoEm && (L.prazoPelaData(s.ate) === 'curto' || L.contaDoSonho(s) !== null);
+    });
     if (!curtos.length) return null;
     const semana = Math.floor(L.diasEntre('2024-01-01', L.inicioSemana(L.hoje())) / 7);
     return linhaDoSonho(curtos[((semana % curtos.length) + curtos.length) % curtos.length]);
@@ -911,6 +1087,12 @@
     d.sonhos.forEach(function (s) {
       if (!saudeValida(s.saude)) s.saude = null;
       if (!ehDia(s.conquistadoEm)) s.conquistadoEm = null;
+      // Os números do sonho só valem se forem números de verdade, e não negativos.
+      L.CAMPOS_DE_VALOR.forEach(function (campo) {
+        const n = s[campo];
+        const limite = campo === 'taxa' ? 1000 : 1e12;
+        s[campo] = typeof n === 'number' && isFinite(n) && n >= 0 && n <= limite ? n : null;
+      });
       s.passos = (Array.isArray(s.passos) ? s.passos : []).filter(function (p) {
         return ehObjeto(p) && typeof p.id === 'string' && typeof p.texto === 'string';
       }).map(function (p) {
