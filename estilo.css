@@ -1,0 +1,925 @@
+/*
+  estilo.css: a aparência do app.
+  Estilo "vidro": fundo em degradê, cartões translúcidos e botões que acendem.
+  A cor (vinho, azul, verde ou violeta) e o tema (claro ou escuro) são escolhidos em Ajustes.
+*/
+
+/* ---------- Cor do app ---------- */
+/* Cada cor tem cinco tons, escritos como "vermelho verde azul". Vinho é a cor inicial.
+   Se mudar --a1 aqui, mude também a lista CORES em app.js (ela pinta a faixa do alto do iPhone). */
+
+:root {
+  --a1: 176 47 92;      /* tom principal */
+  --a2: 242 132 159;    /* tom claro, para brilhos */
+  --a3: 123 45 140;     /* segundo tom do fundo */
+  --forte: 143 34 73;   /* texto colorido no modo claro */
+  --clara: 246 160 182; /* texto colorido no modo escuro */
+}
+
+:root[data-cor="azul"]    { --a1: 42 99 240;  --a2: 56 198 255;  --a3: 90 76 245;   --forte: 29 78 216;  --clara: 132 208 255; }
+:root[data-cor="verde"]   { --a1: 15 132 87;  --a2: 95 217 164;  --a3: 14 124 136;  --forte: 11 107 70;  --clara: 126 226 180; }
+:root[data-cor="violeta"] { --a1: 104 70 240; --a2: 184 144 255; --a3: 207 88 200;  --forte: 85 54 214;  --clara: 202 176 255; }
+
+/* ---------- Tema claro (o padrão) ---------- */
+
+:root {
+  color-scheme: light dark;
+  --base: #f5f5f9;
+  --tinta: .07;
+  --f1: .34;
+  --f2: .26;
+  --f3: .24;
+  --texto: #17161d;
+  --suave: #54566a;
+  --cartao: rgb(255 255 255 / .62);
+  --borda: rgb(255 255 255 / .9);
+  --linha: rgb(23 22 29 / .16);
+  --trilho: rgb(23 22 29 / .1);
+  --campo: rgb(255 255 255 / .68);
+  --vidro-forte: rgb(252 252 255 / .74);
+  --anel: rgb(23 22 29 / .36);
+  --sombra: .08;
+  --luz: .9;
+  --marcado: .12;
+  --ativo: rgb(var(--forte));
+  --sobre-cor: #ffffff;
+  --espiritual: #6a4bc4;
+  --social: #b0560a;
+  --familiar: #bf2f68;
+  --financeira: #23784a;
+  --fisica: #1a69ad;
+  --perigo: #b3261e;
+
+  /* O fundo: uma faixa da cor no alto, duas manchas de luz e um leve tom por cima de tudo. */
+  --pintura:
+    linear-gradient(180deg, rgb(var(--a1) / var(--f1)) 0%, rgb(var(--a1) / 0) 46%),
+    radial-gradient(90% 45% at 105% 40%, rgb(var(--a2) / var(--f2)), rgb(var(--a2) / 0) 62%),
+    radial-gradient(110% 50% at 20% 104%, rgb(var(--a3) / var(--f3)), rgb(var(--a3) / 0) 62%),
+    linear-gradient(rgb(var(--a1) / var(--tinta)), rgb(var(--a1) / var(--tinta))),
+    var(--base);
+}
+
+:root[data-tema="claro"] { color-scheme: light; }
+
+/* ---------- Tema escuro ---------- */
+/* Vale quando o iPhone está no modo escuro (e o tema está em Automático) ou quando se escolhe Escuro.
+   Os dois blocos abaixo são iguais: se mudar um, mude o outro. */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --base: #08070c;
+    --tinta: .09;
+    --f1: .58;
+    --f2: .36;
+    --f3: .44;
+    --texto: #f6f6fb;
+    --suave: rgb(240 240 250 / .7);
+    --cartao: rgb(255 255 255 / .085);
+    --borda: rgb(255 255 255 / .17);
+    --linha: rgb(255 255 255 / .2);
+    --trilho: rgb(255 255 255 / .14);
+    --campo: rgb(0 0 0 / .26);
+    --vidro-forte: rgb(20 18 28 / .76);
+    --anel: rgb(255 255 255 / .4);
+    --sombra: .35;
+    --luz: .14;
+    --marcado: .26;
+    --ativo: rgb(var(--clara));
+    --sobre-cor: #15131b;
+    --espiritual: #ae9af2;
+    --social: #f0a35e;
+    --familiar: #f284ad;
+    --financeira: #6fcd97;
+    --fisica: #72b5f2;
+    --perigo: #ff8f85;
+  }
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --base: #08070c;
+  --tinta: .09;
+  --f1: .58;
+  --f2: .36;
+  --f3: .44;
+  --texto: #f6f6fb;
+  --suave: rgb(240 240 250 / .7);
+  --cartao: rgb(255 255 255 / .085);
+  --borda: rgb(255 255 255 / .17);
+  --linha: rgb(255 255 255 / .2);
+  --trilho: rgb(255 255 255 / .14);
+  --campo: rgb(0 0 0 / .26);
+  --vidro-forte: rgb(20 18 28 / .76);
+  --anel: rgb(255 255 255 / .4);
+  --sombra: .35;
+  --luz: .14;
+  --marcado: .26;
+  --ativo: rgb(var(--clara));
+  --sobre-cor: #15131b;
+  --espiritual: #ae9af2;
+  --social: #f0a35e;
+  --familiar: #f284ad;
+  --financeira: #6fcd97;
+  --fisica: #72b5f2;
+  --perigo: #ff8f85;
+}
+
+/* ---------- As 5 saúdes ---------- */
+
+.s-espiritual { --cor: var(--espiritual); }
+.s-social { --cor: var(--social); }
+.s-familiar { --cor: var(--familiar); }
+.s-financeira { --cor: var(--financeira); }
+.s-fisica { --cor: var(--fisica); }
+.s-neutra { --cor: var(--texto); } /* sonho sem saúde escolhida */
+
+* { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--base);
+}
+
+body {
+  margin: 0;
+  color: var(--texto);
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  overscroll-behavior-y: none;
+}
+
+/* O fundo fica parado enquanto a tela rola. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--pintura);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--cor, var(--ativo));
+  outline-offset: 2px;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 18px) 16px 8px;
+}
+
+/* ---------- Cabeçalho ---------- */
+
+/* Em cima: o nome da tela e o botão de Ajustes. */
+.faixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -8px 0 4px;
+}
+
+.faixa .sobre { margin: 0; }
+
+.engrenagem {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 11px;
+  border-radius: 22px;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  box-shadow: 0 6px 18px rgb(0 0 0 / var(--sombra)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.engrenagem svg { width: 20px; height: 20px; stroke-width: 1.6; }
+
+.engrenagem[aria-current="page"] {
+  background: linear-gradient(135deg, rgb(var(--a1)), rgb(var(--forte)));
+  border-color: transparent;
+  color: #fff;
+}
+
+/* Embaixo: o título e as setas. */
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: 14px;
+}
+
+.topo-texto { flex: 1; min-width: 0; }
+
+.sobre {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+
+h1 {
+  margin: 0;
+  font-size: 25px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+h1::first-letter { text-transform: uppercase; }
+
+.seta {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  box-shadow: 0 6px 18px rgb(0 0 0 / var(--sombra)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+  display: grid;
+  place-items: center;
+}
+
+.seta svg { width: 22px; height: 22px; }
+.seta[disabled] { opacity: .35; cursor: default; box-shadow: none; }
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Tira com os dias da semana (tela Hoje) ---------- */
+
+.tira {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.dia {
+  min-height: 62px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1.5px solid transparent;
+}
+
+.dia .letra { font-size: 12px; font-weight: 600; color: var(--suave); }
+.dia .numero { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.dia .mini {
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--trilho);
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.dia .mini i { display: block; height: 100%; background: var(--ativo); border-radius: 2px; }
+
+.dia.eh-hoje { border-color: var(--anel); }
+
+.dia[aria-pressed="true"] {
+  background: linear-gradient(145deg, rgb(var(--a2) / .5), rgb(var(--a2) / 0) 70%), rgb(var(--a1));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 18px rgb(var(--a1) / .4);
+}
+
+.dia[aria-pressed="true"] .letra { color: inherit; opacity: .82; }
+.dia[aria-pressed="true"] .mini { background: rgb(255 255 255 / .32); }
+.dia[aria-pressed="true"] .mini i { background: #fff; }
+.dia[disabled] { opacity: .36; cursor: default; }
+
+/* ---------- Cartões ---------- */
+
+.cartao {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / var(--sombra)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+
+/* Placar do dia: um anel que vai fechando. */
+.placar { display: flex; align-items: center; gap: 16px; }
+.placar-texto b { display: block; font-size: 28px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.placar-texto span { display: block; font-size: 14px; color: var(--suave); }
+
+.anel { flex: none; width: 68px; height: 68px; }
+.anel circle { stroke-width: 8; }
+.anel .trilha { stroke: var(--trilho); }
+.anel .volta { stroke: var(--ativo); filter: drop-shadow(0 0 5px rgb(var(--a2) / .55)); }
+
+.barra {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--trilho);
+  overflow: hidden;
+}
+
+.barra i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--cor, linear-gradient(90deg, rgb(var(--a1)), rgb(var(--a2))));
+  transition: width .2s ease;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.aviso p { margin: 0; flex: 1; }
+
+.teste {
+  font-size: 13px;
+  color: var(--suave);
+  text-align: center;
+  margin: 0 0 10px;
+}
+
+/* ---------- Títulos de seção ---------- */
+
+h2 {
+  margin: 26px 0 2px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.dica { margin: 0 0 4px; font-size: 14px; color: var(--suave); }
+
+.saude {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+
+.saude::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cor);
+  box-shadow: 0 0 10px var(--cor);
+}
+
+/* ---------- Meta para marcar (tela Hoje) ---------- */
+
+.item {
+  width: 100%;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 16px;
+  margin-bottom: 8px;
+  text-align: left;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 20px;
+  box-shadow: 0 8px 22px rgb(0 0 0 / var(--sombra)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+  transition: background-color .12s ease, transform .08s ease;
+}
+
+.item:active { transform: scale(.985); }
+
+.caixa {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  border: 2px solid var(--cor);
+  display: grid;
+  place-items: center;
+  color: transparent;
+}
+
+.caixa svg { width: 20px; height: 20px; stroke-width: 2.6; }
+
+/* Na tela Hoje, a bolinha de marcar fica à direita, perto do polegar. */
+.item .caixa {
+  order: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--anel);
+}
+
+.item .caixa svg { width: 22px; height: 22px; stroke-width: 3; }
+
+.rotulo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nome { font-weight: 600; }
+.extra { font-size: 14px; color: var(--suave); }
+
+.item[aria-pressed="true"] {
+  background: rgb(var(--a1) / var(--marcado));
+  border-color: rgb(var(--a1) / .45);
+}
+
+.item[aria-pressed="true"] .caixa {
+  background: linear-gradient(145deg, rgb(var(--a2) / .6), rgb(var(--a2) / 0) 70%), rgb(var(--a1));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 0 0 4px rgb(var(--a1) / .2), 0 8px 18px rgb(var(--a1) / .45);
+}
+
+/* ---------- Linhas da tela Semana ---------- */
+
+.linha-topo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.linha-topo .nome { flex: 1; min-width: 0; }
+.linha-topo .conta { font-size: 15px; color: var(--suave); white-space: nowrap; }
+.linha-topo .conta b { font-size: 20px; color: var(--texto); font-variant-numeric: tabular-nums; }
+
+.linha-base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.bolinhas { display: flex; gap: 4px; }
+
+.bolinha {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--suave);
+  background: var(--trilho);
+}
+
+.bolinha.feito { background: var(--cor); color: var(--sobre-cor); }
+.bolinha.futuro { background: none; box-shadow: inset 0 0 0 1.5px var(--trilho); }
+.bolinha.fora { background: none; opacity: .5; }
+
+.comp { font-size: 13px; color: var(--suave); text-align: right; line-height: 1.25; white-space: nowrap; }
+.comp b { color: var(--texto); font-weight: 600; white-space: nowrap; }
+
+.resumo .grande { font-size: 15px; color: var(--suave); margin: 0; }
+.resumo .grande b { font-size: 26px; color: var(--texto); font-variant-numeric: tabular-nums; }
+.pequeno { margin: 2px 0 0; font-size: 14px; color: var(--suave); }
+.barra + .pequeno { margin-top: 10px; }
+
+.sub { display: block; font-size: 13px; font-weight: 400; color: var(--suave); }
+.ok { color: var(--cor, var(--ativo)); font-weight: 700; }
+
+/* ---------- Botões gerais ---------- */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  background: linear-gradient(135deg, rgb(var(--a1)), rgb(var(--forte)));
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgb(var(--a1) / .35), inset 0 1px 0 rgb(255 255 255 / .22);
+}
+
+.botao:focus-within { outline: 3px solid var(--cor, var(--ativo)); outline-offset: 2px; }
+
+.botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.botao[disabled] { opacity: .4; cursor: default; box-shadow: none; }
+.botao.sec { background: var(--cartao); color: var(--texto); border: 1px solid var(--linha); box-shadow: none; }
+.botao.perigo { background: none; color: var(--perigo); border: 1px solid var(--perigo); box-shadow: none; }
+.botao.largo { width: 100%; min-height: 52px; margin: 6px 0 4px; }
+
+/* Escondido da tela, mas ainda alcançável pelo teclado e pelo leitor de tela. */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Lembretes, sugestões e backup ---------- */
+
+.lembrete p, .sugestao p, .confirmar p { margin: 0; font-size: 15px; }
+.confirmar p + p { margin-top: 8px; }
+.lembrete strong, .sugestao strong, .confirmar strong { display: block; font-size: 17px; margin-bottom: 2px; }
+.sugestao { border-left: 4px solid var(--cor); }
+.confirmar { border-color: var(--anel); }
+.linha-backup { margin: 0; font-size: 15px; }
+.recado { margin: 12px 0 0; font-size: 15px; font-weight: 600; }
+.recado.erro { color: var(--perigo); }
+
+/* ---------- Telas ainda sem metas ---------- */
+
+.vazio p { margin: 0; font-size: 15px; }
+.vazio strong { display: block; font-size: 17px; margin-bottom: 2px; }
+.vazio .botoes { margin-top: 14px; }
+.saudes { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; }
+.saudes li { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.saudes li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 10px var(--cor); flex: none; }
+
+/* ---------- Resumo de domingo (abre por cima da tela) ---------- */
+
+#sobreposto {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--pintura);
+}
+
+#sobreposto[hidden] { display: none; }
+body.com-folha { overflow: hidden; }
+
+.folha {
+  max-width: 520px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 18px) 16px 0;
+  display: flex;
+  flex-direction: column; /* os botões ficam sempre no pé da tela */
+}
+
+.folha h1:focus { outline: none; }
+
+.resumo-linha {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+}
+
+.resumo-linha + .resumo-linha { border-top: 1px solid var(--linha); }
+.resumo-linha .nome { flex: 1; min-width: 0; font-weight: 500; }
+.resumo-linha .conta { font-size: 15px; color: var(--suave); white-space: nowrap; }
+.resumo-linha .conta b { font-size: 18px; color: var(--texto); font-variant-numeric: tabular-nums; }
+
+.folha-botoes {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--vidro-forte);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-top: 1px solid var(--borda);
+}
+
+.folha-botoes .botao { min-height: 52px; }
+
+/* ---------- Tela Mês: contar e digitar ---------- */
+
+.linha-conta { display: flex; align-items: center; gap: 12px; }
+
+.passo { display: flex; align-items: center; gap: 4px; flex: none; }
+
+.passo button {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  border: 1px solid var(--linha);
+  background: var(--campo);
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.passo button[disabled] { opacity: .35; cursor: default; }
+.passo b { min-width: 34px; text-align: center; font-size: 22px; font-variant-numeric: tabular-nums; }
+
+.campo { display: block; }
+.campo .dica { display: block; margin-top: 8px; }
+.campo .dica:empty { display: none; }
+
+.entrada {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  min-height: 54px;
+  padding: 0 14px;
+  background: var(--campo);
+  border: 1.5px solid var(--linha);
+  border-radius: 14px;
+}
+
+.entrada:focus-within { border-color: var(--cor, var(--ativo)); }
+
+.entrada input,
+.entrada select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  border-radius: 0;
+}
+
+.entrada input.texto,
+.entrada select { font-size: 17px; }
+
+.entrada input::placeholder { color: var(--suave); opacity: .6; font-weight: 400; }
+.un { color: var(--suave); font-weight: 600; }
+
+/* ---------- Tela Ajustes ---------- */
+
+.grupo {
+  margin: 18px 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+
+.meta-linha {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  margin-bottom: 8px;
+  text-align: left;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 20px;
+  box-shadow: 0 8px 22px rgb(0 0 0 / var(--sombra)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+}
+
+.meta-linha.pausada .nome { color: var(--suave); }
+.ponto { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--cor); box-shadow: 0 0 10px var(--cor); }
+.abre { flex: none; color: var(--suave); display: grid; place-items: center; transition: transform .15s ease; }
+.abre svg { width: 20px; height: 20px; }
+.meta-linha[aria-expanded="true"] .abre { transform: rotate(180deg); }
+
+.editor { margin-top: -2px; }
+.editor .campo + .campo { margin-top: 14px; }
+.rotulo-campo { display: block; font-size: 13px; font-weight: 600; color: var(--suave); }
+
+.linha-alvo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.alvo-texto { font-weight: 600; }
+
+.chips { display: flex; gap: 5px; margin-top: 8px; }
+
+.chip {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1.5px solid var(--linha);
+  font-weight: 700;
+  color: var(--suave);
+}
+
+.chip[aria-pressed="true"] { background: var(--cor, var(--texto)); border-color: var(--cor, var(--texto)); color: var(--sobre-cor); }
+.chips.palavras .chip { font-size: 14px; padding: 0 6px; line-height: 1.15; }
+.chips + .entrada { margin-top: 8px; }
+.chips + .rotulo-campo, .amostras + .rotulo-campo { margin-top: 16px; }
+
+/* Escolha da cor do app. */
+.amostras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+.amostra {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--linha);
+  font-weight: 600;
+  text-align: left;
+}
+
+.amostra i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgb(var(--m2)), rgb(var(--m1)));
+  box-shadow: 0 0 10px rgb(var(--m1) / .5);
+}
+
+.amostra[aria-pressed="true"] {
+  border-color: var(--ativo);
+  box-shadow: inset 0 0 0 1px var(--ativo);
+  background: rgb(var(--a1) / var(--marcado));
+}
+
+.c-vinho   { --m1: 176 47 92;  --m2: 242 132 159; }
+.c-azul    { --m1: 42 99 240;  --m2: 56 198 255; }
+.c-verde   { --m1: 15 132 87;  --m2: 95 217 164; }
+.c-violeta { --m1: 104 70 240; --m2: 184 144 255; }
+
+/* ---------- Escolhas dos formulários (saúde, forma de acompanhar, prazo) ---------- */
+
+.pilulas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border-radius: 22px;
+  border: 1.5px solid var(--linha);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pilula::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cor); }
+.pilula.s-neutra::before { display: none; }
+.pilula.s-neutra { padding-left: 14px; }
+.pilula[aria-pressed="true"] { background: var(--cor); border-color: var(--cor); color: var(--sobre-cor); }
+.pilula[aria-pressed="true"]::before { background: var(--sobre-cor); }
+
+.opcoes { display: grid; gap: 8px; margin-top: 8px; }
+
+.opcao {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 9px 14px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1.5px solid var(--linha);
+}
+
+.opcao b { font-weight: 600; }
+.opcao span { font-size: 13px; color: var(--suave); }
+
+.opcao[aria-pressed="true"] {
+  border-color: var(--cor, var(--ativo));
+  box-shadow: inset 0 0 0 1px var(--cor, var(--ativo));
+  background: rgb(var(--a1) / var(--marcado));
+}
+
+.editor .botoes { margin-top: 18px; }
+
+/* ---------- Tela Sonhos ---------- */
+
+.leve { font-size: 14px; font-weight: 400; color: var(--suave); letter-spacing: 0; }
+h2 .leve { margin-left: 4px; }
+.saudes .leve { margin-left: auto; }
+
+.nota {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--campo);
+  border: 1px solid var(--linha);
+  font-size: 15px;
+}
+
+.nota p { margin: 0; }
+
+.etapa { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
+
+.etapa-feita {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 2px;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.etapa-feita .caixa { width: 28px; height: 28px; border-radius: 9px; }
+.etapa-feita .caixa svg { width: 18px; height: 18px; }
+.etapa-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.etapa-feita[aria-pressed="true"] .caixa { background: var(--cor); color: var(--sobre-cor); }
+.etapa-feita[aria-pressed="true"] .etapa-texto { color: var(--suave); text-decoration: line-through; }
+
+.etapa-tirar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--suave);
+}
+
+.novo-passo { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.novo-passo .entrada { flex: 1; min-width: 0; margin-top: 0; }
+
+.conquistado .nome { margin: 0; }
+.conquistado .nome::before { content: "✓ "; color: var(--cor); }
+
+/* ---------- Barra de abas: flutua embaixo, ao alcance do polegar ---------- */
+
+.abas {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: max(10px, calc(env(safe-area-inset-bottom) - 12px));
+  z-index: 10;
+  max-width: 500px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 5px;
+  border-radius: 30px;
+  background: var(--vidro-forte);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--borda);
+  box-shadow: 0 12px 30px rgb(0 0 0 / calc(var(--sombra) * 1.6)), inset 0 1px 0 rgb(255 255 255 / var(--luz));
+}
+
+.abas button {
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--suave);
+  border-radius: 25px;
+}
+
+.abas svg { width: 24px; height: 24px; }
+.abas button[aria-current="page"] { color: var(--ativo); background: rgb(var(--a1) / var(--marcado)); }
+.abas button[aria-current="page"] svg { stroke-width: 2.3; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
