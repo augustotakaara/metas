@@ -924,7 +924,7 @@
     return {
       ok: true,
       dados: dados,
-      exportadoEm: typeof arquivo.exportadoEm === 'string' ? arquivo.exportadoEm.slice(0, 10) : null,
+      exportadoEm: typeof arquivo.exportadoEm === 'string' && ehDia(arquivo.exportadoEm.slice(0, 10)) ? arquivo.exportadoEm.slice(0, 10) : null,
       resumo: L.resumoDosDados(dados),
     };
   };
