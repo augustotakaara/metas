@@ -761,64 +761,121 @@
     };
   }
 
-  // A tabela dos meses: a sugestão do app já vem escrita; o que a pessoa digitou fica em destaque.
-  function tabelaDoPlano(meta, plano) {
-    const id = esc(meta.id);
-    return '<div class="plano-meses">' + plano.meses.map(function (m) {
-      const nome = MESES[Number(m.mes.slice(5, 7)) - 1];
-      // Destaque só quando existe uma sugestão do app e a pessoa pôs outro valor por cima.
-      return '<label class="plano-mes' + (m.digitado && m.sugestao !== null ? ' seu' : '') + '"><span class="plano-nome">' + esc(nome) + '</span>' +
-        campoDeValor(meta.unidade, 'data-plano-mes="' + id + '" data-mes="' + esc(m.mes) + '"', m.alvo,
-          'Meta de ' + meta.nome + ' em ' + mesLongo(m.mes)) +
-        '</label>';
-    }).join('') + '</div>';
+  // Atalhos para começar a acompanhar, com um toque, os números mais comuns.
+  // Aqui vai só o nome e o jeito de contar: nenhum valor. Os valores são digitados no app.
+  const ATALHOS_DE_NUMERO = [
+    { id: 'peso', nome: 'Peso', saude: 'fisica', unidade: 'kg', sentido: 'max', noAno: 'ultimo' },
+    { id: 'guardado', nome: 'Valor guardado', saude: 'financeira', unidade: 'R$', sentido: 'min', noAno: 'soma' },
+    { id: 'saldo', nome: 'Saldo', saude: 'financeira', unidade: 'R$', sentido: 'min', noAno: 'ultimo' },
+  ];
+
+  // O ano do plano que está aberto em Ajustes.
+  function anoDoPlano() {
+    return L.anosDoPlano().indexOf(ui.planoAno) !== -1 ? ui.planoAno : L.anoPadraoDoPlano();
   }
 
-  function planoDoAno(meta) {
+  // Os meses que a tabela mostra: do ano que vem, todos; deste ano, de agora até dezembro.
+  function mesesDoPlano(ano) {
+    const mesAtual = L.mesDe(L.hoje());
+    return L.mesesDoAno(ano).filter(function (mes) { return mes >= mesAtual; });
+  }
+
+  function textoDoValor(unidade, valor) {
+    if (typeof valor !== 'number') return '';
+    return unidade === 'R$' ? valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : numero(valor);
+  }
+
+  // Cartão de um número que evolui no ano (peso, saldo): onde estou hoje e quanto quero mudar.
+  function cartaoDoPlano(meta, ano) {
     const id = esc(meta.id);
-    const anos = L.anosDoPlano();
-    const ano = anos.indexOf(ui.planoAno) !== -1 ? ui.planoAno : L.anoPadraoDoPlano();
     const plano = L.resumoDoPlano(meta, ano);
     const palavras = palavrasDoPlano(meta);
     const campos = 'data-plano="' + id + '" data-ano="' + ano + '"';
-
-    let html = '<div class="plano"><p class="plano-titulo">Plano do ano</p>' +
-      fichas(anos.map(function (a) { return { id: String(a), nome: String(a) }; }), 'data-plano-ano', String(ano));
-
-    if (plano.soma) {
-      // Número que se soma (valor guardado em cada mês): só a tabela dos meses.
-      const temDestaque = plano.meses.some(function (m) { return m.digitado && m.sugestao !== null; });
-      html += '<p class="dica">Digite a meta de cada mês de ' + ano + '.' +
-        (plano.temSugestao ? ' O app já sugere o alvo da meta; digite por cima se quiser outro valor.' : '') + '</p>' +
-        tabelaDoPlano(meta, plano) +
-        (temDestaque ? '<p class="dica plano-legenda"><i></i>Em destaque: valor que você digitou.</p>' : '') +
-        '<button type="button" class="botao sec largo" data-plano-repetir="' + id + '" data-ano="' + ano + '"' +
-          (plano.meses[0].alvo === null ? ' disabled' : '') + '>Repetir janeiro nos outros meses</button>' +
-        (plano.total !== null
-          ? '<p class="plano-resumo">Somando os ' + plano.mesesNoTotal + (plano.mesesNoTotal === 1 ? ' mês' : ' meses') +
-            ' com meta: <b>' + esc(valorComUnidade(meta, plano.total)) + '</b></p>'
-          : '');
-      return html + '</div>';
-    }
-
-    // Número que evolui (peso, saldo): ponto de partida, quanto mudar e a sugestão mês a mês.
-    html += '<label class="campo"><span class="rotulo-campo">' + palavras.partida + '</span>' +
+    return '<div class="cartao plano-cartao s-' + esc(meta.saude) + '"><p class="plano-titulo">' + esc(meta.nome) + '</p>' +
+      '<label class="campo"><span class="rotulo-campo">' + palavras.partida + '</span>' +
       campoDeValor(meta.unidade, campos + ' data-campo="partida"', plano.partida, palavras.partida + ' de ' + meta.nome) +
-      '<span class="dica">É de onde o plano começa.</span></label>' +
+      '<span class="dica">É o ponto de partida do plano.</span></label>' +
       '<label class="campo"><span class="rotulo-campo">' + palavras.mudar + '</span>' +
-      campoDeValor(meta.unidade, campos + ' data-campo="mudar"', plano.mudar, palavras.mudar) +
+      campoDeValor(meta.unidade, campos + ' data-campo="mudar"', plano.mudar, palavras.mudar + ' em ' + meta.nome) +
       '<span class="dica">' + (plano.temSugestao
         ? 'Dá uma média de ' + esc(valorComUnidade(meta, plano.media)) + ' por mês. Em dezembro: ' + esc(valorComUnidade(meta, plano.chegada)) + '.'
-        : 'Preencha os dois campos e o app divide pelos meses até dezembro.') + '</span></label>';
+        : 'Preencha os dois campos e o app divide pelos meses até dezembro.') + '</span></label></div>';
+  }
 
-    if (plano.temSugestao || plano.meses.some(function (m) { return m.digitado; })) {
-      html += '<p class="plano-sub">Meta de cada mês</p>' +
-        '<p class="dica">O app sugere pelo ritmo do ano. Digite por cima só se quiser outro valor; apague o campo para voltar à sugestão.</p>' +
-        tabelaDoPlano(meta, plano) +
-        (plano.meses.some(function (m) { return m.digitado && m.sugestao !== null; })
-          ? '<p class="dica plano-legenda"><i></i>Em destaque: valor que você digitou.</p>' : '');
+  // A tabela dos meses, com até duas metas lado a lado (mais do que isso não cabe no celular).
+  // A sugestão do app já vem escrita; o que a pessoa digitou por cima fica em destaque.
+  function tabelaDoPlano(metas, meses) {
+    return '<div class="cartao plano-tabela" style="--colunas:' + metas.length + '">' +
+      '<div class="plano-linha plano-cabeca"><span></span>' + metas.map(function (meta) {
+        return '<span>' + esc(meta.nome) + (meta.unidade ? ' (' + esc(meta.unidade) + ')' : '') + '</span>';
+      }).join('') + '</div>' +
+      meses.map(function (mes) {
+        return '<div class="plano-linha"><span class="plano-nome">' + esc(MESES[Number(mes.slice(5, 7)) - 1]) + '</span>' +
+          metas.map(function (meta) {
+            const m = L.metaDoNumero(meta, mes);
+            // Destaque só quando existe uma sugestão do app e a pessoa pôs outro valor por cima.
+            return '<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" class="plano-celula s-' + esc(meta.saude) +
+              (m.digitado && m.sugestao !== null ? ' seu' : '') + '" data-plano-mes="' + esc(meta.id) + '" data-mes="' + esc(mes) + '"' +
+              ' value="' + esc(textoDoValor(meta.unidade, m.alvo)) + '" placeholder="' + (meta.unidade === 'R$' ? '0,00' : '0') + '"' +
+              ' aria-label="' + esc('Meta de ' + meta.nome + ' em ' + mesLongo(mes)) + '">';
+          }).join('') + '</div>';
+      }).join('') + '</div>';
+  }
+
+  // Plano do ano, direto na tela Ajustes: onde estou hoje, quanto quero mudar e a meta de cada mês.
+  function areaDoPlano() {
+    const anos = L.anosDoPlano();
+    const ano = anoDoPlano();
+    const metas = L.metasDoTipo(estado, 'numero').filter(function (m) { return !m.pausada; });
+    const meses = mesesDoPlano(ano);
+
+    let html = '<h2 id="plano">Plano de ' + ano + '</h2>' +
+      '<p class="dica">Diga onde você está hoje e quanto quer mudar no ano. O app divide pelos meses e sugere a meta de cada um.</p>' +
+      fichas(anos.map(function (a) { return { id: String(a), nome: String(a) }; }), 'data-plano-ano', String(ano));
+
+    // Números que evoluem (peso, saldo): um cartão para cada um.
+    metas.forEach(function (meta) {
+      if (meta.noAno !== 'soma') html += cartaoDoPlano(meta, ano);
+    });
+
+    if (metas.length) {
+      html += '<h3 class="grupo">Metas de cada mês de ' + ano + '</h3>' +
+        '<p class="dica">O app sugere pelo ritmo do ano. Digite só se quiser outro valor; apague o campo para voltar à sugestão.</p>';
+      for (let i = 0; i < metas.length; i += 2) html += tabelaDoPlano(metas.slice(i, i + 2), meses);
+
+      const temDestaque = metas.some(function (meta) {
+        return meses.some(function (mes) { const m = L.metaDoNumero(meta, mes); return m.digitado && m.sugestao !== null; });
+      });
+      if (temDestaque) html += '<p class="dica plano-legenda"><i></i>Em destaque: valor que você digitou.</p>';
+
+      // Número que se soma (valor guardado): botão de repetir e o total do ano.
+      const somas = metas.filter(function (meta) { return meta.noAno === 'soma'; });
+      const primeiro = MESES_LONGOS[Number(meses[0].slice(5, 7)) - 1];
+      somas.forEach(function (meta) {
+        html += '<button type="button" class="botao sec largo" data-plano-repetir="' + esc(meta.id) + '" data-ano="' + ano + '" data-mes="' + esc(meses[0]) + '"' +
+          (L.metaDoNumero(meta, meses[0]).alvo === null || meses.length < 2 ? ' disabled' : '') + '>' +
+          esc(somas.length > 1 ? 'Repetir ' + primeiro + ' em ' + meta.nome : 'Repetir ' + primeiro + ' nos outros meses') + '</button>';
+      });
+      somas.forEach(function (meta) {
+        const plano = L.resumoDoPlano(meta, ano);
+        if (plano.total !== null) {
+          html += '<p class="plano-resumo">' + esc(meta.nome) + ' no ano: <b>' + esc(valorComUnidade(meta, plano.total)) + '</b></p>';
+        }
+      });
     }
-    return html + '</div>';
+
+    // Atalhos para o que ainda não é acompanhado.
+    const nomes = estado.metas.map(function (m) { return m.nome.trim().toLowerCase(); });
+    const atalhos = ATALHOS_DE_NUMERO.filter(function (a) { return nomes.indexOf(a.nome.toLowerCase()) === -1; });
+    if (atalhos.length) {
+      html += '<div class="cartao plano-atalhos"><p>' +
+        (metas.length ? 'Acompanhar também:' : 'Toque no que você quer acompanhar. Depois é só digitar os seus valores.') + '</p>' +
+        '<div class="botoes">' + atalhos.map(function (a) {
+          return '<button type="button" class="botao sec" data-plano-atalho="' + a.id + '">+ ' + esc(a.nome) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="dica">Outro número (dívida, medidas...): toque em “+ Criar meta” e escolha “Um número por mês”.</p></div>';
+    }
+    return html;
   }
 
   function editorDaMeta(meta) {
@@ -840,8 +897,8 @@
         '<span class="dica">Deixe vazio para não ter alvo. A mudança vale a partir deste mês.' +
         (meta.noAno === 'soma' ? '' : ' Nos meses com plano do ano, vale a meta do plano.') + '</span></div>' +
         '<div class="campo"><span class="rotulo-campo">Na tela Ano, mostrar</span>' +
-        fichas(OPCOES_DO_ANO, 'data-meta-opcao="' + id + '" data-campo="noAno"', meta.noAno) + '</div>' +
-        planoDoAno(meta);
+        fichas(OPCOES_DO_ANO, 'data-meta-opcao="' + id + '" data-campo="noAno"', meta.noAno) +
+        '<span class="dica">A meta de cada mês desta meta fica mais abaixo nesta tela, em “Plano de ' + anoDoPlano() + '”.</span></div>';
     } else {
       const lim = L.limitesDoAlvo(meta);
       html += '<div class="campo"><span class="rotulo-campo">Alvo</span>' +
@@ -999,7 +1056,7 @@
     });
     html += formularioNovaMeta();
 
-    return html + areaDaAparencia() + areaDeBackup() + areaDoApp();
+    return html + areaDoPlano() + areaDaAparencia() + areaDeBackup() + areaDoApp();
   }
 
   // Cor do app e tema claro ou escuro.
@@ -1245,7 +1302,7 @@
 
   // ---------- Este app: instalação e uso sem internet ----------
 
-  const VERSAO_DO_APP = '4'; // ao publicar uma versão nova, troque aqui e em sw.js
+  const VERSAO_DO_APP = '5'; // ao publicar uma versão nova, troque aqui e em sw.js
 
   function instalado() {
     return navigator.standalone === true ||
@@ -1768,7 +1825,16 @@
       ui.planoAno = Number(d.valor);
     } else if (d.planoRepetir) {
       const meta = L.metaPorId(estado, d.planoRepetir);
-      if (meta) L.repetirNoPlano(meta, Number(d.ano));
+      if (meta) L.repetirNoPlano(meta, Number(d.ano), d.mes);
+    } else if (d.planoAtalho) {
+      // Um toque cria a meta de número já do jeito certo (peso, valor guardado, saldo).
+      const atalho = ATALHOS_DE_NUMERO.filter(function (a) { return a.id === d.planoAtalho; })[0];
+      if (atalho) {
+        L.criarMeta(estado, {
+          nome: atalho.nome, saude: atalho.saude, tipo: 'numero',
+          unidade: atalho.unidade, sentido: atalho.sentido, alvoNumero: null, noAno: atalho.noAno,
+        });
+      }
     } else if ('abrirCriar' in d) {
       ui.criando = true;
       ui.recadoMeta = null;
@@ -1808,7 +1874,7 @@
       ui.nova.saude = meta.saude;
       ui.editando = null;
       ui.recadoMeta = 'Meta criada: “' + meta.nome + '”. ' + ONDE_APARECE[meta.tipo] +
-        (meta.tipo === 'numero' ? ' Para dividir a meta mês a mês, toque nela e veja o Plano do ano.' : '');
+        (meta.tipo === 'numero' ? ' A meta de cada mês fica logo abaixo, em “Plano de ' + anoDoPlano() + '”.' : '');
     } else if ('abrirSonho' in d) {
       ui.criandoSonho = true;
       ui.recadoSonho = null;

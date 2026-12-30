@@ -12,7 +12,7 @@
 // O nome começa com "metas-pessoais-" de propósito: é diferente do app "Metas 2027",
 // assim um app nunca apaga a cópia do outro, mesmo publicados no mesmo endereço.
 const PREFIXO = 'metas-pessoais-';
-const COPIA = PREFIXO + 'v4';
+const COPIA = PREFIXO + 'v5';
 
 const ARQUIVOS = [
   './',

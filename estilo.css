@@ -945,34 +945,65 @@ body.com-folha { overflow: hidden; }
 
 .editor .botoes { margin-top: 18px; }
 
-/* Plano do ano de um número: ponto de partida, quanto mudar e a meta de cada mês. */
-.plano {
-  margin-top: 18px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--campo);
-  border: 1px solid var(--linha);
+/* Plano do ano, na tela Ajustes: onde estou hoje, quanto quero mudar e a meta de cada mês. */
+h2 + .dica + .chips { margin-bottom: 12px; }
+.plano-cartao .campo + .campo { margin-top: 14px; }
+.plano-titulo { margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+.plano-resumo { margin: 12px 4px 0; font-size: 15px; }
+.plano-resumo b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plano-tabela + .botao.largo,
+.plano-legenda + .botao.largo,
+.botao.largo + .botao.largo { margin-top: 10px; }
+
+/* A tabela dos meses: o nome do mês e uma coluna para cada meta (até duas). */
+.plano-tabela { display: grid; gap: 6px; }
+.plano-tabela + .plano-tabela { margin-top: 10px; }
+
+.plano-linha {
+  display: grid;
+  grid-template-columns: 34px repeat(var(--colunas, 1), minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
 }
 
-.plano-titulo { margin: 0; font-size: 16px; font-weight: 700; }
-.plano-sub { margin: 18px 0 4px; font-size: 15px; font-weight: 700; }
-.plano .chips { margin-bottom: 14px; }
-.plano .campo + .campo { margin-top: 14px; }
-.plano .dica { margin-top: 8px; }
-.plano .botao.largo { margin-top: 12px; }
-.plano-resumo { margin: 12px 0 0; font-size: 15px; }
-.plano-resumo b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plano-cabeca span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--suave);
+  padding: 0 4px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-.plano-meses { display: grid; gap: 6px; margin-top: 10px; }
-.plano-mes { display: flex; align-items: center; gap: 10px; }
-.plano-nome { flex: 0 0 34px; font-weight: 600; color: var(--suave); }
-.plano-mes .entrada { flex: 1; margin-top: 0; min-height: 46px; }
-.plano-mes .entrada input { min-height: 42px; font-variant-numeric: tabular-nums; }
+.plano-nome { font-weight: 600; color: var(--suave); }
+
+.plano-celula {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 12px;
+  background: var(--campo);
+  border: 1.5px solid var(--linha);
+  border-radius: 12px;
+  outline: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plano-celula:focus { border-color: var(--ativo); }
+.plano-celula::placeholder { color: var(--suave); opacity: .6; font-weight: 400; }
 /* O que a pessoa digitou por cima da sugestão fica em destaque. */
-.plano-mes.seu .entrada { border-color: var(--cor, var(--ativo)); }
-.plano-mes.seu .plano-nome { color: var(--texto); }
-.plano-legenda { display: flex; align-items: center; gap: 8px; }
-.plano-legenda i { flex: 0 0 14px; height: 14px; border-radius: 5px; border: 2px solid var(--cor, var(--ativo)); }
+.plano-celula.seu { border: 2px solid var(--ativo); }
+.plano-legenda { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; }
+.plano-legenda i { flex: 0 0 14px; height: 14px; border-radius: 5px; border: 2px solid var(--ativo); }
+
+.plano-atalhos { margin-top: 12px; }
+.plano-atalhos p { margin: 0; }
+.plano-atalhos .botoes { margin: 10px 0; flex-wrap: wrap; }
 
 /* ---------- Tela Sonhos ---------- */
 

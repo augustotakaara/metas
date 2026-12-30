@@ -636,10 +636,12 @@
     limparPlanoVazio(meta, ano);
   };
 
-  // Copia a meta de janeiro para os outros meses do ano (para o número que se soma, como o valor guardado).
-  L.repetirNoPlano = function (meta, ano) {
+  // Copia a meta de um mês (janeiro, se não disser qual) para os meses seguintes do ano.
+  // Vale para o número que se soma, como o valor guardado.
+  L.repetirNoPlano = function (meta, ano, desde) {
     if (meta.tipo !== 'numero' || meta.noAno !== 'soma') return false;
-    const meses = L.mesesDoAno(ano);
+    const primeiro = L.ehMes(desde) && desde.slice(0, 4) === String(ano) ? desde : ano + '-01';
+    const meses = L.mesesDoAno(ano).filter(function (mes) { return mes >= primeiro; });
     const valor = L.metaDoNumero(meta, meses[0]).alvo;
     if (valor === null) return false;
     meses.slice(1).forEach(function (mes) {
