@@ -945,6 +945,35 @@ body.com-folha { overflow: hidden; }
 
 .editor .botoes { margin-top: 18px; }
 
+/* Plano do ano de um número: ponto de partida, quanto mudar e a meta de cada mês. */
+.plano {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--campo);
+  border: 1px solid var(--linha);
+}
+
+.plano-titulo { margin: 0; font-size: 16px; font-weight: 700; }
+.plano-sub { margin: 18px 0 4px; font-size: 15px; font-weight: 700; }
+.plano .chips { margin-bottom: 14px; }
+.plano .campo + .campo { margin-top: 14px; }
+.plano .dica { margin-top: 8px; }
+.plano .botao.largo { margin-top: 12px; }
+.plano-resumo { margin: 12px 0 0; font-size: 15px; }
+.plano-resumo b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.plano-meses { display: grid; gap: 6px; margin-top: 10px; }
+.plano-mes { display: flex; align-items: center; gap: 10px; }
+.plano-nome { flex: 0 0 34px; font-weight: 600; color: var(--suave); }
+.plano-mes .entrada { flex: 1; margin-top: 0; min-height: 46px; }
+.plano-mes .entrada input { min-height: 42px; font-variant-numeric: tabular-nums; }
+/* O que a pessoa digitou por cima da sugestão fica em destaque. */
+.plano-mes.seu .entrada { border-color: var(--cor, var(--ativo)); }
+.plano-mes.seu .plano-nome { color: var(--texto); }
+.plano-legenda { display: flex; align-items: center; gap: 8px; }
+.plano-legenda i { flex: 0 0 14px; height: 14px; border-radius: 5px; border: 2px solid var(--cor, var(--ativo)); }
+
 /* ---------- Tela Sonhos ---------- */
 
 .leve { font-size: 14px; font-weight: 400; color: var(--suave); letter-spacing: 0; }

@@ -164,6 +164,19 @@
         if (typeof s[campo] !== 'number') s[campo] = null;
       });
     });
+    // Plano do ano de um número: se algum pedaço veio torto, joga fora só esse pedaço.
+    estado.metas.forEach(function (m) {
+      if (!m || typeof m !== 'object' || m.planos === undefined) return;
+      if (m.tipo !== 'numero' || !m.planos || typeof m.planos !== 'object' || Array.isArray(m.planos)) { delete m.planos; return; }
+      Object.keys(m.planos).forEach(function (ano) {
+        const p = m.planos[ano];
+        if (!/^\d{4}$/.test(ano) || !p || typeof p !== 'object') { delete m.planos[ano]; return; }
+        if (typeof p.partida !== 'number') p.partida = null;
+        if (typeof p.mudar !== 'number') p.mudar = null;
+        if (!L.ehMes(p.desde) || p.desde.slice(0, 4) !== ano) p.desde = ano + '-01';
+        if (!p.metas || typeof p.metas !== 'object' || Array.isArray(p.metas)) p.metas = {};
+      });
+    });
     if (!estado.inicio) estado.inicio = novo.inicio;
     if (!estado.versao) estado.versao = novo.versao;
     return estado;
@@ -538,6 +551,167 @@
     return meta.sentido === 'max' ? valor <= alvo : valor >= alvo;
   };
 
+  // ---------- Plano do ano de um número ----------
+  // Para um número do mês (peso, saldo, valor guardado...), a pessoa pode montar um plano do ano.
+  // Fica guardado na meta, por ano: meta.planos = { "2027": { partida, mudar, desde, metas } }
+  //   partida: onde ela está hoje (ex.: o peso de hoje)
+  //   mudar:   quanto quer mudar no ano (perder, se a meta é "no máximo"; aumentar, se é "pelo menos")
+  //   desde:   primeiro mês do plano; a mudança é dividida igualmente dele até dezembro
+  //   metas:   { "2027-03": valor } só para os meses em que ela digitou um valor próprio
+  // Nenhum valor vem no código: tudo é digitado em Ajustes.
+  //
+  // Número que se soma no ano (ex.: valor guardado em cada mês) não tem partida nem mudança:
+  // a sugestão de cada mês é o alvo da meta, e o plano guarda só os meses com valor próprio.
+
+  function casasDe(meta) {
+    return meta.unidade === 'kg' ? 1 : 2;
+  }
+
+  // O plano pode ser montado para este ano ou para o próximo.
+  L.anosDoPlano = function () {
+    const ano = L.anoDe(L.hoje());
+    return [ano, ano + 1];
+  };
+
+  // Em dezembro, o plano que faz sentido montar é o do ano que vem.
+  L.anoPadraoDoPlano = function () {
+    const hoje = L.hoje();
+    return L.anoDe(hoje) + (Number(hoje.slice(5, 7)) === 12 ? 1 : 0);
+  };
+
+  function planoGuardado(meta, ano) {
+    return (meta.planos && meta.planos[String(ano)]) || null;
+  }
+
+  // Plano do ano em curso começa no mês em que foi montado; o de outro ano, em janeiro.
+  function planoParaGravar(meta, ano) {
+    if (!meta.planos) meta.planos = {};
+    const chave = String(ano);
+    if (!meta.planos[chave]) {
+      const mesAtual = L.mesDe(L.hoje());
+      meta.planos[chave] = {
+        partida: null,
+        mudar: null,
+        desde: Number(mesAtual.slice(0, 4)) === Number(ano) ? mesAtual : chave + '-01',
+        metas: {},
+      };
+    }
+    return meta.planos[chave];
+  }
+
+  function limparPlanoVazio(meta, ano) {
+    const p = planoGuardado(meta, ano);
+    if (p && p.partida === null && p.mudar === null && !Object.keys(p.metas).length) delete meta.planos[String(ano)];
+    if (meta.planos && !Object.keys(meta.planos).length) delete meta.planos;
+  }
+
+  // Guarda o ponto de partida ('partida') ou quanto mudar no ano ('mudar'). Vazio (null) apaga.
+  L.definirPlano = function (meta, ano, campo, valor) {
+    if (meta.tipo !== 'numero' || (campo !== 'partida' && campo !== 'mudar')) return;
+    const p = planoParaGravar(meta, ano);
+    const novo = typeof valor === 'number' && isFinite(valor) && valor >= 0 ? valor : null;
+    if (novo === p[campo]) { limparPlanoVazio(meta, ano); return; }
+    // Os meses que já passaram ficam com a meta que tinham: mudar o plano hoje não mexe no passado.
+    const mesAtual = L.mesDe(L.hoje());
+    if (meta.noAno !== 'soma') {
+      L.mesesDoAno(ano).forEach(function (mes) {
+        if (mes >= mesAtual || typeof p.metas[mes] === 'number') return;
+        const antiga = sugestaoDoPlano(meta, p, mes);
+        if (antiga !== null) p.metas[mes] = antiga;
+      });
+    }
+    p[campo] = novo;
+    // Novo "onde estou hoje" no meio do ano: o plano recomeça deste mês.
+    if (campo === 'partida' && mesAtual.slice(0, 4) === String(ano) && p.desde < mesAtual) p.desde = mesAtual;
+    limparPlanoVazio(meta, ano);
+  };
+
+  // Guarda a meta que a pessoa digitou para um mês. Vazio (null) volta para a sugestão do app.
+  L.definirMetaDoPlano = function (meta, mes, valor) {
+    if (meta.tipo !== 'numero' || !L.ehMes(mes)) return;
+    const ano = Number(mes.slice(0, 4));
+    const p = planoParaGravar(meta, ano);
+    if (typeof valor === 'number' && isFinite(valor) && valor >= 0) p.metas[mes] = valor;
+    else delete p.metas[mes];
+    limparPlanoVazio(meta, ano);
+  };
+
+  // Copia a meta de janeiro para os outros meses do ano (para o número que se soma, como o valor guardado).
+  L.repetirNoPlano = function (meta, ano) {
+    if (meta.tipo !== 'numero' || meta.noAno !== 'soma') return false;
+    const meses = L.mesesDoAno(ano);
+    const valor = L.metaDoNumero(meta, meses[0]).alvo;
+    if (valor === null) return false;
+    meses.slice(1).forEach(function (mes) {
+      // Se o valor já é a sugestão daquele mês, não precisa guardar nada.
+      L.definirMetaDoPlano(meta, mes, L.metaDoNumero(meta, mes).sugestao === valor ? null : valor);
+    });
+    return true;
+  };
+
+  // A sugestão do app para um mês, ou null se não há como sugerir.
+  function sugestaoDoPlano(meta, p, mes) {
+    if (meta.noAno === 'soma') {
+      const alvo = L.alvoEm(meta, mes);
+      return typeof alvo === 'number' ? alvo : null;
+    }
+    if (!p || typeof p.partida !== 'number' || typeof p.mudar !== 'number' || mes < p.desde) return null;
+    const primeiro = Number(p.desde.slice(5, 7));
+    const meses = 13 - primeiro; // do primeiro mês do plano até dezembro
+    const passo = Number(mes.slice(5, 7)) - primeiro + 1;
+    const sinal = meta.sentido === 'max' ? -1 : 1;
+    return Math.max(0, arredonda(p.partida + sinal * p.mudar * passo / meses, casasDe(meta)));
+  }
+
+  // A meta de um mês: o que a pessoa digitou, ou a sugestão do plano, ou (sem plano) o alvo da meta.
+  L.metaDoNumero = function (meta, mes) {
+    const p = planoGuardado(meta, mes.slice(0, 4));
+    const digitado = p && typeof p.metas[mes] === 'number' ? p.metas[mes] : null;
+    const sugestao = sugestaoDoPlano(meta, p, mes);
+    const doPlano = digitado !== null || (meta.noAno !== 'soma' && sugestao !== null);
+    const fixo = L.alvoEm(meta, mes);
+    return {
+      alvo: digitado !== null ? digitado : sugestao !== null ? sugestao : (typeof fixo === 'number' ? fixo : null),
+      sugestao: sugestao,
+      digitado: digitado !== null,
+      doPlano: doPlano,
+      // O ponto de partida só vale do mês em que o plano começou (ou recomeçou) em diante.
+      partida: doPlano && p && typeof p.partida === 'number' && mes >= p.desde ? p.partida : null,
+    };
+  };
+
+  // Tudo o que a tela de Ajustes mostra sobre o plano de um ano.
+  L.resumoDoPlano = function (meta, ano) {
+    const p = planoGuardado(meta, ano);
+    const soma = meta.noAno === 'soma';
+    // Número que se soma: o ano inteiro. Número que evolui: do primeiro mês do plano em diante
+    // (sem plano ainda, do mês de hoje em diante, que é onde ele começaria).
+    const mesAtual = L.mesDe(L.hoje());
+    const primeiroMes = soma ? ano + '-01'
+      : p ? p.desde
+      : Number(mesAtual.slice(0, 4)) === Number(ano) ? mesAtual : ano + '-01';
+    const meses = L.mesesDoAno(ano).filter(function (mes) { return mes >= primeiroMes; }).map(function (mes) {
+      const m = L.metaDoNumero(meta, mes);
+      return { mes: mes, alvo: m.alvo, sugestao: m.sugestao, digitado: m.digitado };
+    });
+    const completo = !soma && !!p && typeof p.partida === 'number' && typeof p.mudar === 'number';
+    const comAlvo = meses.filter(function (m) { return m.alvo !== null; });
+    return {
+      ano: Number(ano),
+      soma: soma,
+      partida: p ? p.partida : null,
+      mudar: p ? p.mudar : null,
+      meses: meses,
+      temSugestao: soma ? meses.some(function (m) { return m.sugestao !== null; }) : completo,
+      // Só para o número que evolui no ano (peso, saldo):
+      media: completo ? arredonda(p.mudar / meses.length, 2) : null,
+      chegada: completo ? sugestaoDoPlano(meta, p, ano + '-12') : null,
+      // Só para o número que se soma no ano (valor guardado):
+      total: soma && comAlvo.length ? arredonda(comAlvo.reduce(function (t, m) { return t + m.alvo; }, 0), 2) : null,
+      mesesNoTotal: comAlvo.length,
+    };
+  };
+
   L.resumoMes = function (estado, mes) {
     const contagens = estado.metas.filter(function (m) {
       return m.tipo === 'mensal' && !m.pausada;
@@ -550,13 +724,15 @@
       return m.tipo === 'numero' && !m.pausada;
     }).map(function (meta) {
       const valor = L.numeroDoMes(estado, mes, meta.id);
-      const alvo = L.alvoEm(meta, mes);
+      const doMes = L.metaDoNumero(meta, mes); // a meta do plano do ano, se houver; senão o alvo da meta
       return {
         meta: meta,
         valor: valor,
         anterior: L.numeroAnterior(estado, meta.id, mes),
-        alvo: typeof alvo === 'number' ? alvo : null,
-        noAlvo: L.numeroNoAlvo(meta, valor, alvo),
+        alvo: doMes.alvo,
+        doPlano: doMes.doPlano,
+        partida: doMes.partida,
+        noAlvo: L.numeroNoAlvo(meta, valor, doMes.alvo),
       };
     });
     return { mes: mes, contagens: contagens, numeros: numeros };
@@ -1034,6 +1210,31 @@
         if (L.UNIDADES.indexOf(m.unidade) === -1) m.unidade = '';
         m.sentido = m.sentido === 'max' ? 'max' : 'min';
         m.noAno = m.noAno === 'soma' ? 'soma' : 'ultimo';
+      }
+      // Plano do ano: só entra o que tem o formato certo (ano, mês e números de verdade).
+      const numeroBom = function (n) { return typeof n === 'number' && isFinite(n) && n >= 0 && n <= 1e12; };
+      if (m.tipo === 'numero' && ehObjeto(m.planos)) {
+        const planos = {};
+        Object.keys(m.planos).forEach(function (ano) {
+          const p = m.planos[ano];
+          if (!/^\d{4}$/.test(ano) || !ehObjeto(p)) return;
+          const limpo = {
+            partida: numeroBom(p.partida) ? p.partida : null,
+            mudar: numeroBom(p.mudar) ? p.mudar : null,
+            desde: L.ehMes(p.desde) && p.desde.slice(0, 4) === ano ? p.desde : ano + '-01',
+            metas: {},
+          };
+          if (ehObjeto(p.metas)) {
+            Object.keys(p.metas).forEach(function (mes) {
+              if (L.ehMes(mes) && mes.slice(0, 4) === ano && numeroBom(p.metas[mes])) limpo.metas[mes] = p.metas[mes];
+            });
+          }
+          if (limpo.partida !== null || limpo.mudar !== null || Object.keys(limpo.metas).length) planos[ano] = limpo;
+        });
+        if (Object.keys(planos).length) m.planos = planos;
+        else delete m.planos;
+      } else {
+        delete m.planos;
       }
     });
 
